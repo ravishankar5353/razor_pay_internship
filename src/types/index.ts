@@ -1,3 +1,14 @@
+export type UserRole = 'visitor' | 'customer' | 'admin';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  avatar?: string;
+  loyaltyTier?: string;
+}
+
 export type ProductCategory =
   | 'Groceries'
   | 'Electronics'

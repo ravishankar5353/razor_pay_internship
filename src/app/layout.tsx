@@ -7,6 +7,7 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { DemoControlPanel } from '@/components/DemoControlPanel';
 import { HackathonDemoGuide } from '@/components/HackathonDemoGuide';
 import { AIShoppingWidget } from '@/components/AIShoppingWidget';
+import { Footer } from '@/components/Footer';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -54,6 +55,7 @@ export default function RootLayout({
           <DemoControlPanel />
           <HackathonDemoGuide />
           <AIShoppingWidget />
+          <Footer />
         </AppProvider>
       </body>
     </html>

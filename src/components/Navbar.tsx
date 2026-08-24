@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Brain,
   ShoppingBag,
@@ -14,10 +14,13 @@ import {
   ShoppingCart,
   Zap,
   Sliders,
-  Compass,
-  Radio,
-  Layers,
   Terminal,
+  LogOut,
+  User,
+  Package,
+  FileText,
+  DollarSign,
+  Layers,
 } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { CustomerTwinModal } from './CustomerTwinModal';
@@ -25,11 +28,12 @@ import { CartDrawer } from './CartDrawer';
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const {
+    currentUser,
+    logout,
     cart,
     currentCustomer,
-    isDarkMode,
-    toggleDarkMode,
     setIsCommandPaletteOpen,
     setIsDemoPanelOpen,
     setIsDemoMode,
@@ -39,36 +43,71 @@ export function Navbar() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isTwinModalOpen, setIsTwinModalOpen] = useState(false);
 
-  const navLinks = [
-    { href: '/', label: 'AI Command Center', icon: Terminal, badge: 'Main OS' },
-    { href: '/ai-buyer', label: 'AI Buyer', icon: Bot, badge: 'Hero' },
-    { href: '/store', label: 'AI Store', icon: ShoppingBag },
-    { href: '/agent-studio', label: 'Agent Galaxy', icon: Cpu, badge: '18 Agents' },
-    { href: '/simulation-lab', label: 'Revenue Simulator', icon: Sliders, badge: 'Digital Twin' },
-    { href: '/trust-center', label: 'Trust Center', icon: ShieldCheck, badge: 'Governance' },
-  ];
+  // Dynamic Navigation Links based on authentication role
+  const isCustomer = currentUser?.role === 'customer';
+  const isAdmin = currentUser?.role === 'admin';
+
+  let navLinks: { href: string; label: string; icon: any; badge?: string }[] = [];
+
+  if (isAdmin) {
+    navLinks = [
+      { href: '/admin', label: 'Command Center', icon: Terminal, badge: 'Main OS' },
+      { href: '/admin/agents', label: 'Agent Galaxy', icon: Cpu, badge: '18 Agents' },
+      { href: '/admin/revenue', label: 'Revenue', icon: DollarSign },
+      { href: '/admin/simulation', label: 'Simulation', icon: Sliders, badge: 'Twin' },
+      { href: '/admin/trust', label: 'Trust Center', icon: ShieldCheck, badge: 'Gate' },
+      { href: '/admin/audit', label: 'Audit Ledger', icon: FileText },
+    ];
+  } else if (isCustomer) {
+    navLinks = [
+      { href: '/store', label: 'AI Store', icon: ShoppingBag },
+      { href: '/ai-buyer', label: 'AI Buyer', icon: Bot, badge: 'Hero' },
+      { href: '/orders', label: 'Orders', icon: Package },
+      { href: '/profile', label: 'Profile', icon: User },
+    ];
+  } else {
+    // Public visitor navigation
+    navLinks = [
+      { href: '/', label: 'Home', icon: Brain },
+      { href: '/store', label: 'AI Store', icon: ShoppingBag },
+      { href: '/ai-buyer', label: 'AI Buyer', icon: Bot, badge: 'Hero' },
+      { href: '/#features', label: 'Features', icon: Layers },
+      { href: '/#how-it-works', label: 'How It Works', icon: Sparkles },
+    ];
+  }
 
   const totalCartItems = cart.items.reduce((acc, item) => acc + item.quantity, 0);
+
+  const handleLogout = () => {
+    logout();
+    router.push('/');
+  };
 
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-2xl">
-        {/* Top Mini Ticker Bar */}
+        {/* Top Mini Status Bar */}
         <div className="hidden md:flex items-center justify-between px-6 py-1 bg-slate-900/60 border-b border-slate-800/40 text-[10px] text-slate-400 font-mono">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-              SYSTEM ONLINE — 18 AGENTS AUTONOMOUS
+              COMMERCE AI OS 2026 — 18 AUTONOMOUS AGENTS ACTIVE
             </span>
             <span className="text-slate-600">|</span>
-            <span>GOVERNANCE GATE: ACTIVE (₹5,000 CAP)</span>
+            <span>POLICY ENGINE: ₹5,000 SPEND CAP</span>
             <span className="text-slate-600">|</span>
-            <span>LATENCY: 42ms</span>
+            <span className="text-blue-400 font-bold">Developed by Ravish 🚀</span>
           </div>
           <div className="flex items-center gap-4">
-            <span>RAZORPAY SETTLEMENT ENGINE: READY</span>
+            {currentUser ? (
+              <span className="text-emerald-400 font-semibold uppercase">
+                Logged in as {currentUser.name} ({currentUser.role})
+              </span>
+            ) : (
+              <span>VISITOR MODE</span>
+            )}
             <span className="text-slate-600">|</span>
-            <span>DECISION INTEGRITY: 100% AUDITED</span>
+            <span>ZERO-DOWNTIME RESILIENCE: 100%</span>
           </div>
         </div>
 
@@ -87,17 +126,17 @@ export function Navbar() {
                     COMMERCE AI
                   </span>
                   <span className="rounded-md bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-bold text-blue-400 border border-blue-500/40">
-                    OS 2.0
+                    OS
                   </span>
                 </div>
                 <p className="text-[9px] text-slate-400 tracking-widest uppercase font-semibold">
-                  Enterprise AI Command Center
+                  Autonomous Multi-Agent Commerce
                 </p>
               </div>
             </Link>
           </div>
 
-          {/* Center Navigation Links */}
+          {/* Center Navigation Links (Role-Adaptive) */}
           <nav className="hidden xl:flex items-center gap-1">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
@@ -127,22 +166,8 @@ export function Navbar() {
           </nav>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2">
-            {/* Hackathon Tour CTA */}
-            <button
-              onClick={() => setIsDemoMode(!isDemoMode)}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                isDemoMode
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30 animate-pulse'
-                  : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-500 hover:to-indigo-500 shadow-md shadow-blue-600/20'
-              }`}
-              title="Launch Guided Hackathon Tour"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{isDemoMode ? 'Demo Tour Active' : 'Judge Tour'}</span>
-            </button>
-
-            {/* Command Palette Button */}
+          <div className="flex items-center gap-2.5">
+            {/* Global Command Palette */}
             <button
               onClick={() => setIsCommandPaletteOpen(true)}
               className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-400 hover:border-slate-700 hover:text-slate-200 transition-colors"
@@ -154,29 +179,7 @@ export function Navbar() {
               </kbd>
             </button>
 
-            {/* Demo Control Panel Toggle */}
-            <button
-              onClick={() => setIsDemoPanelOpen(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-800 bg-slate-900/80 text-amber-400 hover:border-amber-500/40 hover:bg-amber-500/10 transition-colors"
-              title="Demo Control Panel (Fault Injections)"
-            >
-              <Zap className="h-3.5 w-3.5" />
-            </button>
-
-            {/* Customer Digital Twin Profile Trigger */}
-            <button
-              onClick={() => setIsTwinModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-xs text-slate-300 hover:border-blue-500/40 transition-colors"
-              title="Inspect Customer Digital Twin"
-            >
-              <div className="h-5 w-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-[10px]">
-                {currentCustomer.name.charAt(0)}
-              </div>
-              <span className="hidden md:inline font-medium">{currentCustomer.name.split(' ')[0]}</span>
-              <span className="hidden lg:inline text-[10px] text-amber-400 font-semibold">({currentCustomer.loyaltyTier})</span>
-            </button>
-
-            {/* Shopping Cart Drawer Trigger */}
+            {/* Shopping Cart Drawer Trigger (Always accessible to customer/visitor) */}
             <button
               onClick={() => setIsCartOpen(true)}
               className="relative flex h-8 w-8 items-center justify-center rounded-xl border border-slate-800 bg-slate-900/80 text-slate-300 hover:border-blue-500/50 hover:text-blue-400 transition-colors"
@@ -189,10 +192,54 @@ export function Navbar() {
                 </span>
               )}
             </button>
+
+            {/* Authentication Buttons if NOT logged in */}
+            {!currentUser ? (
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/login"
+                  className="rounded-xl border border-blue-500/40 bg-blue-600/10 px-3 py-1.5 text-xs font-bold text-blue-400 hover:bg-blue-600/20 transition-all font-mono"
+                >
+                  USER LOGIN
+                </Link>
+                <Link
+                  href="/login/admin"
+                  className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1.5 text-xs font-bold text-white shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-orange-400 transition-all font-mono"
+                >
+                  ADMIN LOGIN
+                </Link>
+              </div>
+            ) : (
+              /* User Profile & Logout if LOGGED IN */
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsTwinModalOpen(true)}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 px-2.5 py-1 text-xs text-slate-300 hover:border-blue-500/40 transition-colors"
+                  title="Inspect Profile"
+                >
+                  <div className="h-5 w-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-[10px]">
+                    {currentUser.name.charAt(0)}
+                  </div>
+                  <span className="hidden md:inline font-medium">{currentUser.name.split(' ')[0]}</span>
+                  <span className="text-[10px] text-emerald-400 font-bold uppercase">
+                    ({currentUser.role})
+                  </span>
+                </button>
+
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-950/20 px-2.5 py-1.5 text-xs font-bold text-rose-400 hover:bg-rose-900/40 transition-colors font-mono"
+                  title="Log out"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">LOGOUT</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Mobile Navigation Bar */}
+        {/* Mobile Navigation Row */}
         <div className="flex xl:hidden overflow-x-auto px-4 py-2 border-t border-slate-800/60 bg-slate-950/95 gap-2 scrollbar-none">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
@@ -218,7 +265,7 @@ export function Navbar() {
       {/* Cart Drawer */}
       <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
 
-      {/* Customer Digital Twin Modal */}
+      {/* Customer Digital Twin Profile Modal */}
       <CustomerTwinModal isOpen={isTwinModalOpen} onClose={() => setIsTwinModalOpen(false)} />
     </>
   );

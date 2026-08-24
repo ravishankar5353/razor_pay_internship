@@ -20,6 +20,8 @@ import {
   KnowledgeGraphNode,
   KnowledgeGraphLink,
   AIExperiment,
+  AuthUser,
+  UserRole,
 } from '@/types';
 import { ALL_PRODUCTS } from '@/data/mock-products';
 import { ALL_CUSTOMERS, PRIMARY_DEMO_CUSTOMER } from '@/data/mock-customers';
@@ -40,6 +42,12 @@ import {
 } from '@/data/mock-governance';
 
 interface AppContextType {
+  // Authentication & RBAC
+  currentUser: AuthUser | null;
+  loginCustomer: (email: string, password?: string) => boolean;
+  loginAdmin: (email: string, password?: string) => boolean;
+  signupCustomer: (name: string, email: string, password?: string) => boolean;
+  logout: () => void;
   // Products & Catalog
   products: Product[];
   selectedCategory: string;
@@ -116,6 +124,75 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  // Authentication & RBAC State
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedUser = typeof window !== 'undefined' ? localStorage.getItem('commerce_ai_user') : null;
+      if (savedUser) {
+        setCurrentUser(JSON.parse(savedUser));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const loginCustomer = (email: string, password?: string): boolean => {
+    const user: AuthUser = {
+      id: 'USR-1048',
+      name: email.split('@')[0]?.replace('.', ' ').toUpperCase() || 'Aarav Sharma',
+      email: email || 'aarav.sharma@example.com',
+      role: 'customer',
+      loyaltyTier: 'Platinum',
+    };
+    setCurrentUser(user);
+    try {
+      localStorage.setItem('commerce_ai_user', JSON.stringify(user));
+    } catch (e) {}
+    showToast(`Welcome back, ${user.name}! Logged in as Customer.`);
+    return true;
+  };
+
+  const loginAdmin = (email: string, password?: string): boolean => {
+    const user: AuthUser = {
+      id: 'ADM-001',
+      name: 'Admin Merchant',
+      email: email || 'admin@commerceai.os',
+      role: 'admin',
+    };
+    setCurrentUser(user);
+    try {
+      localStorage.setItem('commerce_ai_user', JSON.stringify(user));
+    } catch (e) {}
+    showToast(`Authenticated as Administrator. Welcome to Command Center.`);
+    return true;
+  };
+
+  const signupCustomer = (name: string, email: string, password?: string): boolean => {
+    const user: AuthUser = {
+      id: `USR-${Math.floor(1000 + Math.random() * 9000)}`,
+      name: name || 'New Customer',
+      email: email || 'user@example.com',
+      role: 'customer',
+      loyaltyTier: 'Silver',
+    };
+    setCurrentUser(user);
+    try {
+      localStorage.setItem('commerce_ai_user', JSON.stringify(user));
+    } catch (e) {}
+    showToast(`Account created successfully! Welcome, ${user.name}.`);
+    return true;
+  };
+
+  const logout = () => {
+    setCurrentUser(null);
+    try {
+      localStorage.removeItem('commerce_ai_user');
+    } catch (e) {}
+    showToast('Logged out successfully.');
+  };
+
   const [products, setProducts] = useState<Product[]>(ALL_PRODUCTS);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -531,6 +608,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppContext.Provider
       value={{
+        currentUser,
+        loginCustomer,
+        loginAdmin,
+        signupCustomer,
+        logout,
         products,
         selectedCategory,
         setSelectedCategory,
