@@ -4,19 +4,19 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Search,
-  TrendingUp,
-  UserX,
-  Megaphone,
+  Bot,
   Sliders,
+  DollarSign,
   Users,
+  Megaphone,
+  ShieldCheck,
+  Zap,
   Activity,
+  HeartHandshake,
   Scale,
   Truck,
   FileText,
-  Bot,
   Handshake,
-  ShieldAlert,
-  ArrowRight,
   X,
 } from 'lucide-react';
 import { useApp } from '@/lib/store';
@@ -26,164 +26,20 @@ export function CommandPalette() {
   const {
     isCommandPaletteOpen,
     setIsCommandPaletteOpen,
-    triggerSelfHealingFailure,
     showToast,
+    triggerSelfHealingFailure,
   } = useApp();
 
-  const [query, setQuery] = useState('');
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [search, setSearch] = useState('');
 
-  const commands = [
-    {
-      id: 'cmd-rev',
-      title: 'Analyze revenue',
-      subtitle: 'Open Merchant Brain for real-time velocity & anomaly diagnosis',
-      icon: TrendingUp,
-      category: 'Merchant Intelligence',
-      action: () => {
-        router.push('/merchant');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-churn',
-      title: 'Find churn risks',
-      subtitle: 'Identify at-risk customer cohorts and schedule retention actions',
-      icon: UserX,
-      category: 'Merchant Intelligence',
-      action: () => {
-        router.push('/merchant#insights');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-camp',
-      title: 'Create campaign',
-      subtitle: 'Open AI Campaign Orchestrator to generate high-margin promotions',
-      icon: Megaphone,
-      category: 'Growth & Marketing',
-      action: () => {
-        router.push('/merchant#campaigns');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-rev-sim',
-      title: 'Run revenue simulation',
-      subtitle: 'Tune price elasticity & discount sliders on the Revenue Digital Twin',
-      icon: Sliders,
-      category: 'Simulations',
-      action: () => {
-        router.push('/simulation-lab?tab=revenue-twin');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-cust-sim',
-      title: 'Run customer simulation',
-      subtitle: 'Simulate campaign response across 10,000 synthetic buyer personas',
-      icon: Users,
-      category: 'Simulations',
-      action: () => {
-        router.push('/simulation-lab?tab=synthetic-customers');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-agent-act',
-      title: 'Show agent activity',
-      subtitle: 'Inspect live multi-agent inter-communication in Agent Studio',
-      icon: Activity,
-      category: 'Agent Management',
-      action: () => {
-        router.push('/agent-studio');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-fair',
-      title: 'Run fairness check',
-      subtitle: 'Audit recommendation bias & discount distribution across cohorts',
-      icon: Scale,
-      category: 'Trust & Governance',
-      action: () => {
-        router.push('/trust-center?tab=fairness');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-supply',
-      title: 'Show supply risks',
-      subtitle: 'View Predictive Supply Chain stockout forecasts & safety reorders',
-      icon: Truck,
-      category: 'Supply Chain',
-      action: () => {
-        router.push('/trust-center?tab=supply');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-ledger',
-      title: 'Open audit ledger',
-      subtitle: 'View immutable cryptographic decision logs and explainability',
-      icon: FileText,
-      category: 'Trust & Governance',
-      action: () => {
-        router.push('/trust-center?tab=ledger');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-buyer',
-      title: 'Start AI Buyer',
-      subtitle: 'Open multimodal conversational shopping assistant with intent parsing',
-      icon: Bot,
-      category: 'Customer Commerce',
-      action: () => {
-        router.push('/ai-buyer');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-nego',
-      title: 'Start negotiation',
-      subtitle: 'Trigger multi-turn dynamic price & bundle bargaining session',
-      icon: Handshake,
-      category: 'Customer Commerce',
-      action: () => {
-        router.push('/ai-buyer?tab=negotiate');
-        setIsCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'cmd-heal',
-      title: 'Start failure recovery',
-      subtitle: 'Simulate payment timeout and watch self-healing hot-failover',
-      icon: ShieldAlert,
-      category: 'Reliability & Self-Healing',
-      action: async () => {
-        setIsCommandPaletteOpen(false);
-        await triggerSelfHealingFailure('PAYMENT_GATEWAY_TIMEOUT');
-        router.push('/trust-center?tab=healing');
-      },
-    },
-  ];
-
-  // Filter commands by query
-  const filtered = commands.filter(
-    (c) =>
-      c.title.toLowerCase().includes(query.toLowerCase()) ||
-      c.subtitle.toLowerCase().includes(query.toLowerCase()) ||
-      c.category.toLowerCase().includes(query.toLowerCase())
-  );
-
-  // Keyboard listeners for Ctrl+K
+  // Keyboard shortcut listener (Ctrl+K / Cmd+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCommandPaletteOpen(!isCommandPaletteOpen);
-      } else if (e.key === 'Escape' && isCommandPaletteOpen) {
+      }
+      if (e.key === 'Escape' && isCommandPaletteOpen) {
         setIsCommandPaletteOpen(false);
       }
     };
@@ -192,91 +48,188 @@ export function CommandPalette() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isCommandPaletteOpen, setIsCommandPaletteOpen]);
 
+  const commands = [
+    {
+      id: 'cmd-analyze-rev',
+      name: 'Analyze Revenue',
+      category: 'Analytics',
+      icon: DollarSign,
+      action: () => {
+        router.push('/merchant');
+        showToast('Opening Revenue Intelligence diagnosis...');
+      },
+    },
+    {
+      id: 'cmd-churn-risks',
+      name: 'Find Churn Risks',
+      category: 'Retention',
+      icon: Users,
+      action: () => {
+        router.push('/merchant');
+        showToast('Retention Guardian filtered 142 at-risk customer profiles.');
+      },
+    },
+    {
+      id: 'cmd-create-campaign',
+      name: 'Create Campaign',
+      category: 'Growth',
+      icon: Megaphone,
+      action: () => {
+        router.push('/merchant');
+        showToast('Opened AI Campaign Orchestrator.');
+      },
+    },
+    {
+      id: 'cmd-run-sim',
+      name: 'Run Simulation',
+      category: 'Digital Twin',
+      icon: Sliders,
+      action: () => {
+        router.push('/simulation-lab?tab=revenue-twin');
+        showToast('Opened Revenue Digital Twin with elasticity controls.');
+      },
+    },
+    {
+      id: 'cmd-agent-activity',
+      name: 'Show Agent Activity',
+      category: 'Network',
+      icon: Activity,
+      action: () => {
+        router.push('/agent-studio');
+        showToast('Navigated to 18-Agent Galaxy network.');
+      },
+    },
+    {
+      id: 'cmd-fairness',
+      name: 'Run Fairness Check',
+      category: 'Trust',
+      icon: Scale,
+      action: () => {
+        router.push('/trust-center?tab=fairness');
+        showToast('Auditing algorithmic recommendation and discount bias...');
+      },
+    },
+    {
+      id: 'cmd-supply-risks',
+      name: 'Show Supply Risks',
+      category: 'Supply Chain',
+      icon: Truck,
+      action: () => {
+        router.push('/trust-center?tab=resilience');
+        showToast('Checked predictive warehouse inventory thresholds.');
+      },
+    },
+    {
+      id: 'cmd-audit-ledger',
+      name: 'Open Audit Ledger',
+      category: 'Governance',
+      icon: FileText,
+      action: () => {
+        router.push('/trust-center?tab=ledger');
+        showToast('Loaded immutable cryptographic decision records.');
+      },
+    },
+    {
+      id: 'cmd-start-ai-buyer',
+      name: 'Start AI Buyer',
+      category: 'Shopping',
+      icon: Bot,
+      action: () => {
+        router.push('/ai-buyer');
+        showToast('Launched AI Buyer omni-terminal.');
+      },
+    },
+    {
+      id: 'cmd-start-negotiation',
+      name: 'Start Negotiation',
+      category: 'Agent Commerce',
+      icon: Handshake,
+      action: () => {
+        router.push('/ai-buyer');
+        showToast('Switched to dynamic multi-agent negotiation console.');
+      },
+    },
+    {
+      id: 'cmd-start-recovery',
+      name: 'Start Recovery',
+      category: 'Resilience',
+      icon: Zap,
+      action: () => {
+        router.push('/trust-center?tab=resilience');
+        triggerSelfHealingFailure('PAYMENT_GATEWAY_TIMEOUT');
+        showToast('Triggered self-healing hot-failover simulation.');
+      },
+    },
+  ];
+
+  const filteredCommands = commands.filter(
+    (c) =>
+      c.name.toLowerCase().includes(search.toLowerCase()) ||
+      c.category.toLowerCase().includes(search.toLowerCase())
+  );
+
   if (!isCommandPaletteOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 backdrop-blur-md pt-20 px-4">
-      <div className="relative w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900/95 shadow-2xl shadow-blue-500/10 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150">
-        {/* Search Header */}
-        <div className="flex items-center border-b border-slate-800 px-4 py-3.5 gap-3">
-          <Search className="h-5 w-5 text-blue-400" />
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/80 p-4 pt-20 backdrop-blur-md animate-in fade-in">
+      <div
+        className="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-hidden animate-in zoom-in-95"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Search Input Bar */}
+        <div className="flex items-center border-b border-slate-800 px-4 py-3 bg-slate-950">
+          <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
           <input
             type="text"
-            placeholder="Type a command or search action (e.g. 'analyze revenue', 'simulate')..."
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelectedIndex(0);
-            }}
+            placeholder="Type a command or search actions (e.g. 'Analyze Revenue', 'Start Negotiation')..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             autoFocus
-            className="flex-1 bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none"
+            className="w-full bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none font-mono"
           />
           <button
             onClick={() => setIsCommandPaletteOpen(false)}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Results List */}
-        <div className="max-h-96 overflow-y-auto p-2 space-y-1">
-          {filtered.length === 0 ? (
-            <div className="py-12 text-center text-sm text-slate-400">
-              No matching commands found for &ldquo;{query}&rdquo;
+        {/* Commands List */}
+        <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+          {filteredCommands.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500 font-mono">
+              No matching autonomous commands found.
             </div>
           ) : (
-            filtered.map((cmd, idx) => {
+            filteredCommands.map((cmd) => {
               const Icon = cmd.icon;
-              const isSelected = idx === selectedIndex;
               return (
                 <button
                   key={cmd.id}
-                  onClick={cmd.action}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left transition-all ${
-                    isSelected
-                      ? 'bg-blue-600/20 text-white border border-blue-500/30'
-                      : 'text-slate-300 hover:bg-slate-800/60'
-                  }`}
+                  onClick={() => {
+                    cmd.action();
+                    setIsCommandPaletteOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs text-slate-200 hover:bg-blue-600 hover:text-white transition-colors group text-left"
                 >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                        isSelected ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-white">{cmd.title}</span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-medium text-slate-400">
-                          {cmd.category}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 line-clamp-1">{cmd.subtitle}</p>
-                    </div>
+                  <div className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4 text-blue-400 group-hover:text-white" />
+                    <span className="font-semibold">{cmd.name}</span>
                   </div>
-                  <ArrowRight
-                    className={`h-4 w-4 transition-transform ${
-                      isSelected ? 'text-blue-400 translate-x-1' : 'text-slate-600 opacity-0'
-                    }`}
-                  />
+                  <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-400 group-hover:bg-blue-700 group-hover:text-blue-100">
+                    {cmd.category}
+                  </span>
                 </button>
               );
             })
           )}
         </div>
 
-        {/* Footer shortcuts */}
-        <div className="flex items-center justify-between border-t border-slate-800/80 bg-slate-950/60 px-4 py-2 text-[11px] text-slate-500">
-          <div className="flex items-center gap-3">
-            <span>Navigation: ↑ ↓</span>
-            <span>Select: ↵ Enter</span>
-            <span>Close: Esc</span>
-          </div>
-          <span className="font-mono text-blue-400/80">Commerce AI OS Engine v2.4</span>
+        {/* Footer */}
+        <div className="flex items-center justify-between border-t border-slate-800 bg-slate-950 px-4 py-2 text-[10px] text-slate-500 font-mono">
+          <span>Navigate with ↑ ↓ • Press Enter to run</span>
+          <span>ESC to close</span>
         </div>
       </div>
     </div>

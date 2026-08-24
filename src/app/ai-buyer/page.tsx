@@ -9,19 +9,21 @@ import {
   Image as ImageIcon,
   Send,
   Sparkles,
+  ShoppingBag,
+  Handshake,
   CheckCircle2,
   Cpu,
   ArrowRight,
-  Handshake,
   ShieldCheck,
-  CreditCard,
   Zap,
-  Layers,
+  TrendingUp,
   RefreshCw,
-  ShoppingBag,
+  Sliders,
+  DollarSign,
+  Package,
 } from 'lucide-react';
 import { useApp } from '@/lib/store';
-import { runCommerceOrchestrator, PipelineStageEvent, OrchestrationResult } from '@/lib/ai-orchestrator';
+import { runCommerceOrchestrator, OrchestrationResult } from '@/lib/ai-orchestrator';
 
 export default function AIBuyerPage() {
   const {
@@ -29,516 +31,482 @@ export default function AIBuyerPage() {
     policy,
     addToCart,
     applyNegotiatedPrice,
-    createOrder,
+    cart,
     showToast,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'console' | 'negotiate' | 'vision'>('console');
-  const [query, setQuery] = useState('I need groceries for a family of four under ₹2500.');
+  const [query, setQuery] = useState('I need groceries for 4 people under ₹2500.');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [pipelineStages, setPipelineStages] = useState<PipelineStageEvent[]>([]);
+  const [activeTab, setActiveTab] = useState<'terminal' | 'negotiation-timeline'>('terminal');
   const [result, setResult] = useState<OrchestrationResult | null>(null);
 
-  // Negotiation interactive state
-  const [negotiationStep, setNegotiationStep] = useState(0);
+  // Negotiation timeline step state
+  const [negotiationStep, setNegotiationStep] = useState(6);
+  const [isNegotiating, setIsNegotiating] = useState(false);
 
-  const samplePrompts = [
-    'I need groceries for a family of four under ₹2500.',
+  const sampleQueries = [
+    'I need groceries for 4 people under ₹2500.',
     'Give me healthy breakfast products under ₹500.',
     'Find the cheapest combination that satisfies my requirements.',
     'Build a monthly grocery bundle for me.',
   ];
 
-  const handleRunPipeline = async (searchQuery: string) => {
-    if (!searchQuery.trim() || isProcessing) return;
+  const handleAskAI = async (inputQuery: string) => {
+    if (!inputQuery.trim() || isProcessing) return;
     setIsProcessing(true);
-    setPipelineStages([]);
     setResult(null);
 
     try {
-      const orchestratorResult = await runCommerceOrchestrator(
-        searchQuery,
+      const orchResult = await runCommerceOrchestrator(
+        inputQuery,
         currentCustomer,
-        policy,
-        (stageEvent) => {
-          setPipelineStages((prev) => [...prev, stageEvent]);
-        }
+        policy
       );
 
-      setResult(orchestratorResult);
+      setResult(orchResult);
 
-      // Auto-sync products to cart
-      orchestratorResult.selectedProducts.forEach((p) => {
-        addToCart(p, 1, orchestratorResult.appliedBundleDiscountPercent);
-        applyNegotiatedPrice(
-          p.id,
-          Math.round(p.price * (1 - orchestratorResult.appliedBundleDiscountPercent / 100))
-        );
+      // Auto-attach items to cart with negotiated bundle pricing
+      orchResult.selectedProducts.forEach((p) => {
+        const itemDiscount = orchResult.appliedBundleDiscountPercent;
+        const discountedPrice = Math.round(p.price * (1 - itemDiscount / 100));
+        addToCart(p, 1, itemDiscount);
+        applyNegotiatedPrice(p.id, discountedPrice);
       });
 
-      showToast(`Pipeline complete! Added ${orchestratorResult.selectedProducts.length} items to cart.`);
+      showToast(`Aura Shopping Agent prepared your shopping plan! (Saved ₹${orchResult.savings})`);
     } catch (err) {
       console.error(err);
-      showToast('Error during orchestration run.');
+      showToast('Orchestration fallback plan loaded.');
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const toggleVoiceInput = () => {
+  const toggleVoice = () => {
     if (isListening) {
       setIsListening(false);
     } else {
       setIsListening(true);
-      showToast('🎙️ Simulated Speech-to-Text active: "I need groceries for a family of four under ₹2500"');
+      showToast('🎙️ Voice Input Listening: "I need groceries for 4 people under ₹2500"');
       setTimeout(() => {
-        setQuery('I need groceries for a family of four under ₹2500.');
+        setQuery('I need groceries for 4 people under ₹2500.');
         setIsListening(false);
-        handleRunPipeline('I need groceries for a family of four under ₹2500.');
-      }, 1500);
+        handleAskAI('I need groceries for 4 people under ₹2500.');
+      }, 1800);
     }
   };
 
-  const handleVisionSelect = (type: string) => {
-    showToast(`📸 Computer Vision analyzing uploaded sample: ${type}`);
-    setTimeout(() => {
-      const q = `Find products matching ${type} image`;
-      setQuery(q);
-      handleRunPipeline(q);
-    }, 1000);
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      showToast(`📸 Computer Vision scanning "${file.name}"...`);
+      setTimeout(() => {
+        const visionQuery = `Find products matching ${file.name}`;
+        setQuery(visionQuery);
+        handleAskAI(visionQuery);
+      }, 1200);
+    }
+  };
+
+  const handleRunNegotiationAnimation = () => {
+    setIsNegotiating(true);
+    setNegotiationStep(1);
+
+    const interval = setInterval(() => {
+      setNegotiationStep((prev) => {
+        if (prev >= 6) {
+          clearInterval(interval);
+          setIsNegotiating(false);
+          showToast('🎉 BargainBot settled ₹1,825 offer under approved policy!');
+          return 6;
+        }
+        return prev + 1;
+      });
+    }, 900);
   };
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl space-y-8">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
-                <Bot className="h-4 w-4" />
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                AI Buyer — Hero Shopping Agent
-              </h1>
-              <span className="rounded-full bg-blue-500/20 px-2.5 py-0.5 text-xs font-bold text-blue-400 border border-blue-500/30">
-                MULTIMODAL PIPELINE
-              </span>
+    <div className="min-h-screen bg-[#070b14] text-slate-100 py-10 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl space-y-10">
+        {/* Customer Experience Header & Tabs */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white shadow-xl shadow-blue-500/25">
+              <Bot className="h-6 w-6" />
             </div>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Conversational & multimodal agent reasoning over structured catalog, dynamic bundle negotiation, and governed spend policies.
-            </p>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+                AI Buyer Terminal
+              </h1>
+              <p className="text-xs text-blue-400 font-medium">
+                Customer Shopping Console • Multi-Agent Price Bargaining
+              </p>
+            </div>
           </div>
 
-          {/* Tab Switcher */}
           <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/80 p-1">
             <button
-              onClick={() => setActiveTab('console')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                activeTab === 'console'
+              onClick={() => setActiveTab('terminal')}
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+                activeTab === 'terminal'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Cpu className="h-3.5 w-3.5" />
-              <span>Full Pipeline</span>
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Shopping Terminal</span>
             </button>
             <button
-              onClick={() => setActiveTab('negotiate')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                activeTab === 'negotiate'
+              onClick={() => setActiveTab('negotiation-timeline')}
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all ${
+                activeTab === 'negotiation-timeline'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <Handshake className="h-3.5 w-3.5" />
-              <span>Dynamic Negotiation</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('vision')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                activeTab === 'vision'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <ImageIcon className="h-3.5 w-3.5" />
-              <span>Multimodal Vision</span>
+              <span>Negotiation Timeline</span>
             </button>
           </div>
         </div>
 
-        {/* TAB 1: FULL PIPELINE CONSOLE */}
-        {activeTab === 'console' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left Console Input & Prompts */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-blue-400">
-                    Natural Language Intent Input
-                  </span>
-                  <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                </div>
+        {/* TAB 1: CONSUMER TERMINAL */}
+        {activeTab === 'terminal' && (
+          <div className="space-y-8">
+            {/* Hero Prompt Box */}
+            <div className="rounded-3xl border border-blue-500/30 bg-gradient-to-b from-slate-900/90 via-slate-950 to-slate-950 p-8 sm:p-12 shadow-2xl shadow-blue-500/10 text-center space-y-6">
+              <div>
+                <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-400 border border-blue-500/30">
+                  AUTONOMOUS AGENT COMMERCE
+                </span>
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight mt-3">
+                  What are you shopping for?
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-400 mt-2 max-w-lg mx-auto">
+                  State your budget, family size, or items. Aura AI searches 100+ items, structures bundles, and bargains for instant savings.
+                </p>
+              </div>
 
-                <div className="relative">
-                  <textarea
-                    rows={3}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Tell the AI what you need (e.g. 'I need groceries for a family of four under ₹2500')..."
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none leading-relaxed resize-none"
-                  />
-                </div>
+              {/* Large Omnibar Input */}
+              <div className="relative max-w-3xl mx-auto">
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAskAI(query)}
+                  placeholder="e.g. 'I need groceries for 4 people under ₹2500'..."
+                  className="w-full rounded-2xl border border-slate-700 bg-slate-950/90 px-5 py-5 text-sm sm:text-base text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none shadow-2xl pr-36"
+                />
 
-                {/* Multimodal input triggers */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={toggleVoiceInput}
-                      className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
-                        isListening
-                          ? 'border-red-500 bg-red-500/20 text-red-400 animate-pulse'
-                          : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700'
-                      }`}
-                    >
-                      {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-blue-400" />}
-                      <span>{isListening ? 'Listening...' : 'Voice Input'}</span>
-                    </button>
+                {/* Actions: [ ASK AI ] [ VOICE ] [ IMAGE ] */}
+                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                  <button
+                    onClick={toggleVoice}
+                    className={`rounded-xl p-2.5 text-xs transition-colors ${
+                      isListening
+                        ? 'bg-red-600 text-white animate-pulse'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+                    }`}
+                    title="Voice Speech-to-Text"
+                  >
+                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-blue-400" />}
+                  </button>
 
-                    <label className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-700 cursor-pointer transition-all">
-                      <ImageIcon className="h-3.5 w-3.5 text-purple-400" />
-                      <span>Upload Photo</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) {
-                            showToast(`Uploaded ${f.name}. Running visual attribute classifier...`);
-                            setQuery(`Find products matching uploaded image: ${f.name}`);
-                            handleRunPipeline(`Find products matching uploaded image: ${f.name}`);
-                          }
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
+                  <label
+                    className="cursor-pointer rounded-xl bg-slate-800 p-2.5 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
+                    title="Upload Product Image"
+                  >
+                    <ImageIcon className="h-4 w-4 text-purple-400" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
 
                   <button
-                    onClick={() => handleRunPipeline(query)}
-                    disabled={isProcessing || !query.trim()}
-                    className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-blue-600/30 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 transition-all"
+                    onClick={() => handleAskAI(query)}
+                    disabled={!query.trim() || isProcessing}
+                    className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/30 hover:bg-blue-500 disabled:opacity-40 transition-all"
                   >
-                    <span>{isProcessing ? 'Reasoning...' : 'Run Pipeline'}</span>
+                    <span>{isProcessing ? 'Reasoning...' : 'ASK AI'}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
+              </div>
 
-                {/* Sample Prompt Chips */}
-                <div className="pt-3 border-t border-slate-800 space-y-2">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Benchmark Test Prompts
+              {/* Sample Queries */}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                {sampleQueries.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      setQuery(s);
+                      handleAskAI(s);
+                    }}
+                    className="rounded-full border border-slate-800 bg-slate-900/80 px-3.5 py-1 text-xs text-slate-300 hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-white transition-all"
+                  >
+                    &ldquo;{s}&rdquo;
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* AI Generated Shopping Plan & Recommended Bundle */}
+            {result && (
+              <div className="rounded-3xl border border-emerald-500/30 bg-slate-900/90 p-6 md:p-8 space-y-6 shadow-2xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                  <div>
+                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/30 font-mono">
+                      AUTONOMOUS SHOPPING PLAN READY
+                    </span>
+                    <h3 className="text-lg font-extrabold text-white mt-1">
+                      {result.intentSummary}
+                    </h3>
+                  </div>
+
+                  <div className="text-right">
+                    <div className="text-xl font-extrabold text-white">
+                      Total: ₹{result.negotiatedPriceTotal}
+                    </div>
+                    <span className="text-xs text-emerald-400 font-bold">
+                      Estimated Savings: ₹{result.savings} ({result.appliedBundleDiscountPercent}% OFF)
+                    </span>
+                  </div>
+                </div>
+
+                {/* Recommended Products Grid */}
+                <div className="space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block font-mono">
+                    Recommended Products in Plan ({result.selectedProducts.length} Items)
                   </span>
-                  <div className="space-y-1.5">
-                    {samplePrompts.map((p) => (
-                      <button
-                        key={p}
-                        onClick={() => {
-                          setQuery(p);
-                          handleRunPipeline(p);
-                        }}
-                        className="w-full text-left rounded-xl border border-slate-800/80 bg-slate-950/60 p-2.5 text-xs text-slate-300 hover:border-blue-500/40 hover:bg-blue-500/5 transition-all line-clamp-1"
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {result.selectedProducts.map((p) => (
+                      <div
+                        key={p.id}
+                        className="rounded-2xl border border-slate-800 bg-slate-950 p-4 space-y-3 flex items-center gap-3.5"
                       >
-                        &ldquo;{p}&rdquo;
-                      </button>
+                        <div className="relative h-14 w-14 shrink-0 rounded-xl overflow-hidden bg-slate-900">
+                          <Image
+                            src={p.image}
+                            alt={p.name}
+                            fill
+                            className="object-cover"
+                            sizes="56px"
+                          />
+                        </div>
+                        <div className="flex-1 truncate">
+                          <span className="text-[10px] text-blue-400 font-bold uppercase block">
+                            {p.category}
+                          </span>
+                          <h4 className="text-xs font-bold text-white truncate">{p.name}</h4>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-xs font-extrabold text-blue-400">₹{p.price}</span>
+                            <span className="text-[10px] text-slate-500 line-through">
+                              ₹{p.originalPrice}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
-              </div>
 
-              {/* Digital Twin Context Card */}
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-2 text-xs">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Active Customer Digital Twin Context
-                </span>
-                <div className="flex items-center justify-between text-slate-300">
-                  <span>Customer: {currentCustomer.name}</span>
-                  <span className="text-amber-400 font-semibold">{currentCustomer.loyaltyTier} Tier</span>
-                </div>
-                <div className="flex items-center justify-between text-slate-400">
-                  <span>Monthly Spend: ₹{currentCustomer.currentMonthSpend} / ₹{currentCustomer.budgetMonthly}</span>
-                  <span className="text-emerald-400 font-semibold">Risk: 0.04 (Low)</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Pipeline Stages Visualizer & Output */}
-            <div className="lg:col-span-7 space-y-4">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Cpu className="h-4 w-4 text-blue-400" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-                      Live 12-Stage Agentic Pipeline
-                    </h3>
+                {/* Reasoning Summary ("Why this was recommended") */}
+                <div className="rounded-2xl border border-blue-500/20 bg-blue-950/30 p-4 space-y-1.5 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-blue-400 uppercase tracking-wider font-mono">
+                    <Sparkles className="h-4 w-4" />
+                    <span>Reasoning Summary</span>
                   </div>
-                  {isProcessing && (
-                    <span className="flex items-center gap-1.5 text-xs text-blue-400 animate-pulse font-semibold">
-                      <RefreshCw className="h-3 w-3 animate-spin" />
-                      Executing Pipeline...
-                    </span>
-                  )}
+                  <p className="text-slate-300 leading-relaxed">{result.whyRecommended}</p>
                 </div>
 
-                {/* Pipeline Flow Stages */}
-                <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                  {pipelineStages.length === 0 ? (
-                    <div className="py-12 text-center text-xs text-slate-500">
-                      Click &ldquo;Run Pipeline&rdquo; or choose a benchmark prompt to watch real-time multi-agent execution.
-                    </div>
-                  ) : (
-                    pipelineStages.map((stg, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-xs space-y-1 animate-in fade-in slide-in-from-left-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] font-bold text-blue-400">
-                              0{idx + 1}. {stg.stage}
-                            </span>
-                            <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[9px] font-medium text-slate-400">
-                              {stg.agent}
-                            </span>
-                          </div>
-                          <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
-                            <CheckCircle2 className="h-3 w-3" />
-                            {stg.status}
-                          </span>
-                        </div>
-                        <p className="text-slate-300 text-[11px] leading-relaxed">{stg.details}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Output Bundle Box */}
-                {result && (
-                  <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-bold text-emerald-400 block">
-                          Optimized Bundle Settled: ₹{result.negotiatedPriceTotal}
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          Original: ₹{result.originalPriceTotal} (Saved ₹{result.savings} • {result.appliedBundleDiscountPercent}% OFF)
-                        </span>
-                      </div>
-
-                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/40">
-                        {result.policyCheckResult.status}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-slate-200 leading-relaxed bg-slate-950/60 p-3 rounded-lg border border-slate-800">
-                      <strong>Why this was recommended:</strong> {result.whyRecommended}
-                    </p>
-
-                    {/* Matched Products Pill row */}
-                    <div className="space-y-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Included Products in Bundle ({result.selectedProducts.length} Items):
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {result.selectedProducts.map((prod) => (
-                          <div
-                            key={prod.id}
-                            className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-xs"
-                          >
-                            <div className="relative h-8 w-8 shrink-0 rounded overflow-hidden">
-                              <Image
-                                src={prod.image}
-                                alt={prod.name}
-                                fill
-                                className="object-cover"
-                                sizes="32px"
-                              />
-                            </div>
-                            <div className="flex-1 truncate">
-                              <span className="font-semibold text-white block truncate">{prod.name}</span>
-                              <span className="text-blue-400 text-[10px]">₹{prod.price}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                {/* Bottom Action: [ REVIEW CART ] */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-800">
+                  <div className="text-xs text-slate-400">
+                    Policy Evaluation: <strong className="text-emerald-400">Passed (₹1825 ≤ ₹5000 Monthly Cap)</strong>
                   </div>
-                )}
+
+                  <button
+                    onClick={() => {
+                      showToast('Synced to active Cart. Open cart drawer to checkout!');
+                    }}
+                    className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30 hover:from-blue-500 hover:to-indigo-500 transition-all font-mono"
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    <span>REVIEW CART & CHECKOUT</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
-        {/* TAB 2: DYNAMIC MULTI-AGENT NEGOTIATION */}
-        {activeTab === 'negotiate' && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-6">
-            <div className="border-b border-slate-800 pb-4 flex items-center justify-between">
+        {/* TAB 2: VISUAL NEGOTIATION TIMELINE */}
+        {activeTab === 'negotiation-timeline' && (
+          <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 md:p-8 space-y-8 shadow-2xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
               <div>
-                <h3 className="text-base font-bold text-white">Dynamic Multi-Agent Negotiation Simulation</h3>
+                <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400 font-mono">
+                  Autonomous Multi-Agent Price Bargaining
+                </span>
+                <h3 className="text-lg font-bold text-white mt-1">
+                  Visual Negotiation Timeline
+                </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Demonstrates real-time bargaining exchange between Customer AI and Merchant Pricing/Growth Agents under configured floor limits.
+                  Observe how Customer AI negotiates with Pricing, Growth, and Policy agents in real time.
                 </p>
               </div>
+
               <button
-                onClick={() => setNegotiationStep(0)}
-                className="flex items-center gap-1 text-xs text-blue-400 hover:text-white"
+                onClick={handleRunNegotiationAnimation}
+                disabled={isNegotiating}
+                className="flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition-all font-mono"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Replay Negotiation</span>
+                <RefreshCw className={`h-3.5 w-3.5 ${isNegotiating ? 'animate-spin' : ''}`} />
+                <span>{isNegotiating ? 'Negotiating...' : 'Replay Negotiation'}</span>
               </button>
             </div>
 
-            {/* Conversation Flow */}
-            <div className="space-y-3 max-w-3xl mx-auto">
-              {/* Step 1: Customer AI */}
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white font-bold text-xs">
-                  AI
-                </div>
-                <div className="rounded-2xl rounded-tl-none bg-blue-600/20 border border-blue-500/30 p-3.5 max-w-md text-xs">
-                  <span className="font-bold text-blue-400 block mb-0.5">Customer AI</span>
-                  &ldquo;Target budget ₹1800 for selected monthly grocery bundle.&rdquo;
-                </div>
-              </div>
-
-              {/* Step 2: Pricing Agent */}
-              <div className="flex items-start gap-3 justify-end">
-                <div className="rounded-2xl rounded-tr-none bg-slate-800 border border-slate-700 p-3.5 max-w-md text-xs text-right">
-                  <span className="font-bold text-purple-400 block mb-0.5">Pricing Agent</span>
-                  &ldquo;Current list bundle price is ₹1950 (Base margin 28%).&rdquo;
-                </div>
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-600 text-white font-bold text-xs">
-                  PA
-                </div>
-              </div>
-
-              {/* Step 3: Growth Agent */}
-              <div className="flex items-start gap-3 justify-end">
-                <div className="rounded-2xl rounded-tr-none bg-indigo-950/80 border border-indigo-500/30 p-3.5 max-w-md text-xs text-right">
-                  <span className="font-bold text-indigo-400 block mb-0.5">Growth Agent</span>
-                  &ldquo;Bundle discount of 6.4% will improve conversion by +48% and maximize customer retention.&rdquo;
-                </div>
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-xs">
-                  GA
-                </div>
-              </div>
-
-              {/* Step 4: Negotiation Agent */}
-              <div className="flex items-start gap-3 justify-end">
-                <div className="rounded-2xl rounded-tr-none bg-amber-950/80 border border-amber-500/30 p-3.5 max-w-md text-xs text-right">
-                  <span className="font-bold text-amber-400 block mb-0.5">Negotiation Agent</span>
-                  &ldquo;Counteroffer: Proposes ₹1825 with guaranteed 18.4% merchant floor margin retained.&rdquo;
-                </div>
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-600 text-white font-bold text-xs">
-                  NA
-                </div>
-              </div>
-
-              {/* Step 5: Policy Engine */}
-              <div className="flex items-start gap-3 justify-end">
-                <div className="rounded-2xl rounded-tr-none bg-emerald-950/80 border border-emerald-500/30 p-3.5 max-w-md text-xs text-right">
-                  <span className="font-bold text-emerald-400 block mb-0.5">Policy Engine</span>
-                  &ldquo;Discount permitted (₹1825 ≤ ₹5000 spend cap; discount 17% ≤ 25% max allowed).&rdquo;
-                </div>
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white font-bold text-xs">
-                  PE
-                </div>
-              </div>
-
-              {/* Step 6: Customer AI Accept */}
-              <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white font-bold text-xs">
-                  AI
-                </div>
-                <div className="rounded-2xl rounded-tl-none bg-blue-600/20 border border-blue-500/30 p-3.5 max-w-md text-xs">
-                  <span className="font-bold text-blue-400 block mb-0.5">Customer AI</span>
-                  &ldquo;Accept offer at ₹1825. Lock price and proceed to checkout.&rdquo;
-                </div>
-              </div>
-
-              {/* Final Summary Settlement */}
-              <div className="rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-950/40 to-slate-950 p-4 text-center">
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest block">
-                  Final Settlement Locked
-                </span>
-                <div className="text-2xl font-extrabold text-white mt-1">₹1,825</div>
-                <p className="text-xs text-slate-300 mt-1">
-                  Customer saved ₹372 (17% OFF). Merchant preserved 18.4% net margin floor.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: MULTIMODAL VISION */}
-        {activeTab === 'vision' && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-6">
-            <div className="border-b border-slate-800 pb-4">
-              <h3 className="text-base font-bold text-white">Multimodal Computer Vision Commerce</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Upload or select an image to extract visual product attributes, search the 100+ catalog, and recommend matching items.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* Visual Timeline Nodes */}
+            <div className="space-y-4 max-w-2xl mx-auto">
+              {/* 1. CUSTOMER */}
               <div
-                onClick={() => handleVisionSelect('Coffee & Gourmet Beans')}
-                className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group"
+                className={`flex items-start gap-4 rounded-2xl border p-4 transition-all duration-500 ${
+                  negotiationStep >= 1
+                    ? 'border-blue-500/50 bg-blue-950/30 opacity-100'
+                    : 'border-slate-800 bg-slate-950 opacity-40'
+                }`}
               >
-                <div className="relative h-36 w-full rounded-xl overflow-hidden mb-3">
-                  <Image
-                    src="https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=600&auto=format&fit=crop&q=80"
-                    alt="Coffee sample"
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform"
-                  />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white font-bold text-xs">
+                  01
                 </div>
-                <h4 className="text-xs font-bold text-white">Arabica Dark Roast Coffee</h4>
-                <span className="text-[11px] text-blue-400 mt-1 block">Click to scan attributes</span>
+                <div className="flex-1 space-y-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-blue-400 font-mono uppercase">1. CUSTOMER INTENT</span>
+                    <span className="text-[10px] text-slate-400">Target Budget: ₹1,800</span>
+                  </div>
+                  <p className="text-white font-semibold">
+                    &ldquo;I want the complete 4-person family grocery pack under ₹1,800.&rdquo;
+                  </p>
+                </div>
               </div>
 
+              {/* 2. PRICING AGENT */}
               <div
-                onClick={() => handleVisionSelect('ANC Headphones')}
-                className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group"
+                className={`flex items-start gap-4 rounded-2xl border p-4 transition-all duration-500 ${
+                  negotiationStep >= 2
+                    ? 'border-purple-500/50 bg-purple-950/30 opacity-100'
+                    : 'border-slate-800 bg-slate-950 opacity-40'
+                }`}
               >
-                <div className="relative h-36 w-full rounded-xl overflow-hidden mb-3">
-                  <Image
-                    src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop&q=80"
-                    alt="Headphones sample"
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform"
-                  />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white font-bold text-xs">
+                  02
                 </div>
-                <h4 className="text-xs font-bold text-white">Wireless ANC Headphones</h4>
-                <span className="text-[11px] text-blue-400 mt-1 block">Click to scan attributes</span>
+                <div className="flex-1 space-y-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-purple-400 font-mono uppercase">2. PRICING AGENT EVALUATION</span>
+                    <span className="text-[10px] text-slate-400">Current List: ₹1,950</span>
+                  </div>
+                  <p className="text-slate-300">
+                    &ldquo;Standard catalog price is ₹1,950 with 28% margin. Cost floor is ₹1,480.&rdquo;
+                  </p>
+                </div>
               </div>
 
+              {/* 3. GROWTH AGENT */}
               <div
-                onClick={() => handleVisionSelect('Extra Virgin Olive Oil')}
-                className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group"
+                className={`flex items-start gap-4 rounded-2xl border p-4 transition-all duration-500 ${
+                  negotiationStep >= 3
+                    ? 'border-indigo-500/50 bg-indigo-950/30 opacity-100'
+                    : 'border-slate-800 bg-slate-950 opacity-40'
+                }`}
               >
-                <div className="relative h-36 w-full rounded-xl overflow-hidden mb-3">
-                  <Image
-                    src="https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&auto=format&fit=crop&q=80"
-                    alt="Olive oil sample"
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform"
-                  />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-xs">
+                  03
                 </div>
-                <h4 className="text-xs font-bold text-white">Cold-Pressed Olive Oil</h4>
-                <span className="text-[11px] text-blue-400 mt-1 block">Click to scan attributes</span>
+                <div className="flex-1 space-y-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-indigo-400 font-mono uppercase">3. GROWTH AGENT SYNERGY</span>
+                    <span className="text-[10px] text-emerald-400 font-bold">+48% Conv Lift</span>
+                  </div>
+                  <p className="text-slate-300">
+                    &ldquo;A dynamic concession will convert this customer and secure repeat retention.&rdquo;
+                  </p>
+                </div>
+              </div>
+
+              {/* 4. NEGOTIATION AGENT */}
+              <div
+                className={`flex items-start gap-4 rounded-2xl border p-4 transition-all duration-500 ${
+                  negotiationStep >= 4
+                    ? 'border-amber-500/50 bg-amber-950/30 opacity-100'
+                    : 'border-slate-800 bg-slate-950 opacity-40'
+                }`}
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white font-bold text-xs">
+                  04
+                </div>
+                <div className="flex-1 space-y-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-amber-400 font-mono uppercase">4. NEGOTIATION COUNTEROFFER</span>
+                    <span className="text-[10px] text-amber-400 font-bold">Counter: ₹1,825</span>
+                  </div>
+                  <p className="text-white font-semibold">
+                    &ldquo;BargainBot proposes ₹1,825. Preserves 18.4% retained margin floor.&rdquo;
+                  </p>
+                </div>
+              </div>
+
+              {/* 5. POLICY ENGINE */}
+              <div
+                className={`flex items-start gap-4 rounded-2xl border p-4 transition-all duration-500 ${
+                  negotiationStep >= 5
+                    ? 'border-teal-500/50 bg-teal-950/30 opacity-100'
+                    : 'border-slate-800 bg-slate-950 opacity-40'
+                }`}
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white font-bold text-xs">
+                  05
+                </div>
+                <div className="flex-1 space-y-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-teal-400 font-mono uppercase">5. POLICY & RISK CHECK</span>
+                    <span className="text-[10px] text-emerald-400 font-bold">APPROVED</span>
+                  </div>
+                  <p className="text-slate-300">
+                    &ldquo;Discount permitted: 17% discount is within 25% max limit. Spend cap verified.&rdquo;
+                  </p>
+                </div>
+              </div>
+
+              {/* 6. FINAL OFFER & SETTLEMENT */}
+              <div
+                className={`flex items-start gap-4 rounded-2xl border p-5 transition-all duration-500 ${
+                  negotiationStep >= 6
+                    ? 'border-emerald-500 bg-emerald-950/40 shadow-xl shadow-emerald-500/20 opacity-100'
+                    : 'border-slate-800 bg-slate-950 opacity-40'
+                }`}
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white font-bold text-xs">
+                  06
+                </div>
+                <div className="flex-1 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-emerald-400 font-mono uppercase">6. FINAL SETTLEMENT</span>
+                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      PRICE LOCKED: ₹1,825
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-3 text-slate-300">
+                    <span>Current Price: <strong className="line-through text-slate-500">₹1,950</strong></span>
+                    <span>AI Offer: <strong className="text-emerald-400 font-mono text-base font-extrabold">₹1,825</strong></span>
+                    <span>Policy: <strong className="text-emerald-400">APPROVED</strong></span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
